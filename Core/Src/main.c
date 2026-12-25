@@ -415,19 +415,28 @@ static void MX_GPIO_Init(void)
   __HAL_RCC_GPIOC_CLK_ENABLE();
   __HAL_RCC_GPIOA_CLK_ENABLE();
   __HAL_RCC_GPIOB_CLK_ENABLE();
+  __HAL_RCC_GPIOE_CLK_ENABLE();
 
   /*Configure GPIO pin Output Level */
-  HAL_GPIO_WritePin(TRG_1_GPIO_Port, TRG_1_Pin, GPIO_PIN_RESET);
+  HAL_GPIO_WritePin(TRG_1_GPIO_Port, TRG_1_Pin | TRG_2_Pin, GPIO_PIN_RESET);
+  HAL_GPIO_WritePin(TRG_3_GPIO_Port, TRG_3_Pin, GPIO_PIN_RESET);
 
   /*Configure GPIO pin Output Level */
   HAL_GPIO_WritePin(GPIOB, LED1_Pin|LED2_Pin|LED3_Pin, GPIO_PIN_RESET);
 
-  /*Configure GPIO pin : TRG_1_Pin */
-  GPIO_InitStruct.Pin = TRG_1_Pin;
+  /*Configure GPIO pins : TRG_1_Pin TRG_2_Pin */
+  GPIO_InitStruct.Pin = TRG_1_Pin | TRG_2_Pin;
   GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
   GPIO_InitStruct.Pull = GPIO_PULLDOWN;
   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_HIGH;
   HAL_GPIO_Init(TRG_1_GPIO_Port, &GPIO_InitStruct);
+
+  /*Configure GPIO pin : TRG_3_Pin */
+  GPIO_InitStruct.Pin = TRG_3_Pin;
+  GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
+  GPIO_InitStruct.Pull = GPIO_PULLDOWN;
+  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_HIGH;
+  HAL_GPIO_Init(TRG_3_GPIO_Port, &GPIO_InitStruct);
 
   /*Configure GPIO pins : LED1_Pin LED2_Pin LED3_Pin */
   GPIO_InitStruct.Pin = LED1_Pin|LED2_Pin|LED3_Pin;
@@ -483,12 +492,33 @@ int trigger_cnt = 0;
 TimeInternal trigger_time;
 ip_addr_t trigger_remote_ip;
 uint16_t trigger_remote_port;
+static volatile uint8_t trigger_packet_pending = 0;
+static volatile uint32_t pending_trigger_seconds = 0;
+static volatile uint32_t pending_trigger_nanoseconds = 0;
 void trigger_packet(const char* sensor, uint32_t seconds, uint32_t nanoseconds) {
-  if (udp_conn_pcb == NULL) {
+  (void)sensor;
+  if (trigger_packet_pending) {
     return;
   }
-  static trigger_str[64] = {0};
-  snprintf(trigger_str, sizeof(trigger_str), "trigger %s %u %u\n", sensor, seconds, nanoseconds);
+  pending_trigger_seconds = seconds;
+  pending_trigger_nanoseconds = nanoseconds;
+  trigger_packet_pending = 1;
+}
+
+void flush_trigger_packet(void) {
+  if (udp_conn_pcb == NULL || !trigger_packet_pending) {
+    return;
+  }
+  uint32_t seconds;
+  uint32_t nanoseconds;
+  __disable_irq();
+  seconds = pending_trigger_seconds;
+  nanoseconds = pending_trigger_nanoseconds;
+  trigger_packet_pending = 0;
+  __enable_irq();
+
+  static char trigger_str[64] = {0};
+  snprintf(trigger_str, sizeof(trigger_str), "trigger cameras %lu %lu\n", seconds, nanoseconds);
   do_udp_send(udp_conn_pcb, trigger_remote_ip, trigger_remote_port, (void*)trigger_str, strlen(trigger_str));
 }
 
@@ -513,11 +543,13 @@ void handle_trigger_task(void) {
   
   int trigger_cycle = cycles + (phase > period / 2);
   if (trigger_cycle % 8 == 0){
-    HAL_GPIO_WritePin(TRG_1_GPIO_Port, TRG_1_Pin, GPIO_PIN_SET);
+    HAL_GPIO_WritePin(TRG_1_GPIO_Port, TRG_1_Pin | TRG_2_Pin, GPIO_PIN_SET);
+    HAL_GPIO_WritePin(TRG_3_GPIO_Port, TRG_3_Pin, GPIO_PIN_SET);
     // usb_printf("trigger up: %u %u %u %u\n", trigger_time.seconds, trigger_time.nanoseconds, trigger_cnt, phase);
     trigger_packet("cameras", trigger_time.seconds, trigger_time.nanoseconds);
   } else if (trigger_cycle % 8 == 4){
-    HAL_GPIO_WritePin(TRG_1_GPIO_Port, TRG_1_Pin, GPIO_PIN_RESET);
+    HAL_GPIO_WritePin(TRG_1_GPIO_Port, TRG_1_Pin | TRG_2_Pin, GPIO_PIN_RESET);
+    HAL_GPIO_WritePin(TRG_3_GPIO_Port, TRG_3_Pin, GPIO_PIN_RESET);
     // usb_printf("trigger down: %u %u %u %u\n", trigger_time.seconds, trigger_time.nanoseconds, trigger_cnt, phase);
   }
   ++trigger_cnt;
@@ -559,10 +591,10 @@ void StartDefaultTask(void *argument)
   osDelay(1000);
   /* Infinite loop */
   udp_conn_init();
-  ip_addr_t remote_ip = create_ip_addr(192, 168, 1, 255);
-  trigger_remote_ip = create_ip_addr(192, 168, 1, 255);
-  trigger_remote_port = 5004;
-  udp_conn_pcb = create_udp_recv(NULL, netif_default->ip_addr, 5001, recv_buf, 1024, pc_cmd_recv_udp, NULL);
+  ip_addr_t remote_ip = create_ip_addr(PC_IP_A, PC_IP_B, PC_IP_C, PC_IP_D);
+  trigger_remote_ip = create_ip_addr(PC_IP_A, PC_IP_B, PC_IP_C, PC_IP_D);
+  trigger_remote_port = TRIGGER_REMOTE_UDP_PORT;
+  udp_conn_pcb = create_udp_recv(NULL, netif_default->ip_addr, CMD_LOCAL_UDP_PORT, recv_buf, 1024, pc_cmd_recv_udp, NULL);
 
   int led_cnt = 0;
   for(;;)
@@ -576,10 +608,13 @@ void StartDefaultTask(void *argument)
       } else {
         HAL_GPIO_WritePin(LED2_GPIO_Port, LED2_Pin, GPIO_PIN_RESET);
       }
+      usb_printf("ptp state: %d\n", ptpClock.portDS.portState);
     }
     ptpd_task();
     updatePTPTimers();
-    handle_cmd_recv(remote_ip, 5002);
+    flush_trigger_packet();
+
+    handle_cmd_recv(remote_ip, CMD_REMOTE_UDP_PORT);
     osDelay(1);
   }
   

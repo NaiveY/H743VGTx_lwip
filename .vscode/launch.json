@@ -56,6 +56,20 @@
             ],
             /* If you use external loader, add additional arguments */
             //"serverArgs": ["--extload", "path/to/ext/loader.stldr"],
+        },
+        {
+            "name": "Build & Debug Microcontroller - J-Link",
+            "cwd": "${workspaceFolder}",
+            "type": "cortex-debug",
+            "executable": "${command:cmake.launchTargetPath}",
+            "request": "launch",
+            "servertype": "jlink",
+            "device": "STM32H743VG",
+            "interface": "swd",
+            "runToEntryPoint": "main",
+            "serverpath": "/usr/bin/JLinkGDBServerCLExe",
+            "gdbPath": "/usr/bin/gdb-multiarch",
+            "preLaunchTask": "CMake: clean rebuild (Debug preset)"
         }
             ]
 }

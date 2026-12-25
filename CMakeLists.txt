@@ -67,10 +67,15 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
 )
 
 # Add include paths
-target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
-    # Add user defined include paths
+target_include_directories(${CMAKE_PROJECT_NAME} BEFORE PRIVATE
     ptp
     config
+
+    # LwIP include paths (must come BEFORE toolchain)
+    Middlewares/Third_Party/LwIP/src/include
+    Middlewares/Third_Party/LwIP/src/include/lwip
+    Middlewares/Third_Party/LwIP/src/include/netif
+    Middlewares/Third_Party/LwIP/system
 )
 
 # Add project symbols (macros)

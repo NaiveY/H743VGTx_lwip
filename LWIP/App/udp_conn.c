@@ -18,9 +18,7 @@ struct registered_recv_t
     void *args;
 } recvs[MAX_RECV];
 
-struct pbuf* p_send_buffer;
 void udp_conn_init(){
-    p_send_buffer = pbuf_alloc(PBUF_TRANSPORT, MAX_SEND_LEN, PBUF_RAM);
 }
 
 void raw_recv_udp(void *arg, struct udp_pcb *pcb, struct pbuf *p, const ip_addr_t *addr, u16_t port) {
@@ -51,9 +49,12 @@ void raw_recv_udp(void *arg, struct udp_pcb *pcb, struct pbuf *p, const ip_addr_
         pbuf_free(p);
         // usb_printf("udp_recv: %s\n", (const char *)recv_buf);
         recvs[recv_regid].recv_fn(recvs[recv_regid].args, recvs[recv_regid].buffer, recv_cnt);
+        return;
     }
 free_udp_pcb:
-    pbuf_free(p);
+    if (p != NULL) {
+        pbuf_free(p);
+    }
 }
 
 ip_addr_t create_ip_addr(u32_t a, u32_t b, u32_t c, u32_t d) {
@@ -66,6 +67,10 @@ struct udp_pcb *create_udp_send(u16_t local_port) {
     err_t err;
 
     struct udp_pcb *pcb = udp_new();
+    if (pcb == NULL) {
+        usb_printf("udp_new failed for port: %d\n", local_port);
+        return NULL;
+    }
     err = udp_bind(pcb, IP_ADDR_ANY, local_port);
     if (err != ERR_OK) {
         usb_printf("ip or port bind failed for port: %d\n", local_port);
@@ -75,6 +80,7 @@ struct udp_pcb *create_udp_send(u16_t local_port) {
     return pcb;
 free_udp_pcb:
     udp_remove(pcb);
+    return NULL;
 }
 
 struct udp_pcb *create_udp_recv(struct udp_pcb *send_pcb, ip_addr_t recv_addr, u16_t local_port, uint8_t* buffer, u32_t buffer_size, recv_function recv_fn, void *recv_fn_args) {
@@ -85,6 +91,10 @@ struct udp_pcb *create_udp_recv(struct udp_pcb *send_pcb, ip_addr_t recv_addr, u
     }
     if (send_pcb == NULL) {
         send_pcb = udp_new();
+        if (send_pcb == NULL) {
+            usb_printf("udp_new failed for port: %d\n", local_port);
+            return NULL;
+        }
         err = udp_bind(send_pcb, IP_ADDR_ANY, local_port);
         if (err != ERR_OK) {
             usb_printf("ip or port bind failed for port: %d\n", local_port);
@@ -109,16 +119,27 @@ struct udp_pcb *create_udp_recv(struct udp_pcb *send_pcb, ip_addr_t recv_addr, u
     return send_pcb;
 free_udp_pcb:
     udp_remove(send_pcb);
+    return NULL;
 }
 
 void do_udp_send(struct udp_pcb *pcb, ip_addr_t remote_addr, u16_t remote_port, void *data, u32_t data_len) {
+    if (pcb == NULL) {
+        return;
+    }
     if (data_len > MAX_SEND_LEN) {
         usb_printf("send length too long!!!\n");
         return;
     }
-    struct pbuf *p = pbuf_alloc(PBUF_TRANSPORT, data_len, PBUF_REF);
-    pbuf_take(p_send_buffer, data, data_len);
-    p->payload = p_send_buffer->payload;
+    struct pbuf *p = pbuf_alloc(PBUF_TRANSPORT, data_len, PBUF_RAM);
+    if (p == NULL) {
+        usb_printf("udp pbuf alloc failed\n");
+        return;
+    }
+    if (pbuf_take(p, data, data_len) != ERR_OK) {
+        usb_printf("udp pbuf copy failed\n");
+        pbuf_free(p);
+        return;
+    }
     udp_sendto(pcb, p, &remote_addr, remote_port);
     pbuf_free(p);
 }

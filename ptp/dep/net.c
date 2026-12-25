@@ -131,7 +131,7 @@ static int32_t findIface(const octet_t *ifaceName, octet_t *uuid, NetPath *netPa
 
 /* Process an incoming message on the Event port. */
 static void netRecvEventCallback(void *arg, struct udp_pcb *pcb, struct pbuf *p,
-																 struct ip_addr *addr, u16_t port)
+																													 const ip4_addr_t *addr, u16_t port)
 {
 	NetPath *netPath = (NetPath *) arg;
 	/* Place the incoming message on the Event Port QUEUE. */
@@ -148,11 +148,9 @@ static void netRecvEventCallback(void *arg, struct udp_pcb *pcb, struct pbuf *p,
 
 /* Process an incoming message on the General port. */
 static void netRecvGeneralCallback(void *arg, struct udp_pcb *pcb, struct pbuf *p,
-																	 struct ip_addr *addr, u16_t port)
+																															 const ip4_addr_t *addr, u16_t port)
 {
-	NetPath *netPath = (NetPath *) arg;
-
-	/* Place the incoming message on the Event Port QUEUE. */
+	NetPath *netPath = (NetPath *) arg;	/* Place the incoming message on the Event Port QUEUE. */
 	if (!netQPut(&netPath->generalQ, p))
 	{
 		pbuf_free(p);
@@ -215,7 +213,7 @@ bool netInit_UDP(NetPath *netPath, PtpClock *ptpClock)
 	netPath->multicastAddr = netAddr.s_addr;
 
 	/* Join multicast group (for receiving) on specified interface */
-	igmp_joingroup(&interfaceAddr, (struct ip_addr *)&netAddr);
+	igmp_joingroup(&interfaceAddr, (const ip4_addr_t *)&netAddr);
 	/* Init Peer multicast IP address */
 	memcpy(addrStr, PEER_PTP_DOMAIN_ADDRESS, NET_ADDRESS_LENGTH);
 	if (!inet_aton(addrStr, &netAddr))
@@ -226,7 +224,7 @@ bool netInit_UDP(NetPath *netPath, PtpClock *ptpClock)
 	netPath->peerMulticastAddr = netAddr.s_addr;
 
 	/* Join peer multicast group (for receiving) on specified interface */
-	igmp_joingroup(&interfaceAddr, (struct ip_addr *) &netAddr);
+	igmp_joingroup(&interfaceAddr, (const ip4_addr_t *)&netAddr);
 
 	/* Multicast send only on specified interface. */
 	netPath->eventPcb->mcast_ip4.addr = netPath->multicastAddr;

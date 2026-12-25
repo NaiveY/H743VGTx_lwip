@@ -232,7 +232,7 @@ static int8_t CDC_Control_HS(uint8_t cmd, uint8_t* pbuf, uint16_t length)
 
   case CDC_SET_CONTROL_LINE_STATE:
     USBD_SetupReqTypedef* req = (USBD_SetupReqTypedef*)pbuf;
-    host_port_open = req->wValue & 0x001 != 0;
+    host_port_open = (req->wValue & 0x001) != 0;
     break;
 
   case CDC_SEND_BREAK:
@@ -324,7 +324,14 @@ void usb_printf(const char* format,...){
   va_start(args, format);
   uint32_t transmit_len = vsnprintf((char*) char_buf, USB_PRINTF_LEN_MAX, format, args);
   va_end(args);
-  while (CDC_Transmit_HS((uint8_t*)char_buf, (uint16_t)transmit_len) == USBD_BUSY);
+  if (transmit_len >= USB_PRINTF_LEN_MAX) {
+    transmit_len = USB_PRINTF_LEN_MAX - 1;
+  }
+  for (uint32_t retry = 0; retry < 1000; ++retry) {
+    if (CDC_Transmit_HS((uint8_t*)char_buf, (uint16_t)transmit_len) != USBD_BUSY) {
+      break;
+    }
+  }
    
 }
 /* USER CODE END PRIVATE_FUNCTIONS_IMPLEMENTATION */

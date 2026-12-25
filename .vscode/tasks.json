@@ -32,21 +32,81 @@
             "label": "Build + Flash",
             "dependsOrder": "sequence",
             "dependsOn": [
-                "CMake: clean rebuild",
+                "CMake: clean rebuild (Debug preset)",
                 "CubeProg: Flash project (SWD)",
             ]
         },
-                {
-            "type": "cmake",
-            "label": "CMake: clean rebuild",
-            "command": "cleanRebuild",
-            "targets": [
-                "all"
+        {
+            "type": "shell",
+            "label": "CMake: configure (Debug preset)",
+            "command": "cmake",
+            "args": [
+                "--preset",
+                "Debug"
             ],
-            "preset": "${command:cmake.activeBuildPresetName}",
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "problemMatcher": []
+        },
+        {
+            "type": "shell",
+            "label": "CMake: build (Debug preset)",
+            "command": "cmake",
+            "args": [
+                "--build",
+                "--preset",
+                "Debug",
+                "-j"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
             "group": "build",
-            "problemMatcher": [],
-            "detail": "CMake template clean rebuild task"
+            "problemMatcher": []
+        },
+        {
+            "type": "shell",
+            "label": "CMake: clean (Debug preset)",
+            "command": "cmake",
+            "args": [
+                "--build",
+                "--preset",
+                "Debug",
+                "--target",
+                "clean"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "CMake: clean rebuild (Debug preset)",
+            "dependsOrder": "sequence",
+            "dependsOn": [
+                "CMake: configure (Debug preset)",
+                "CMake: clean (Debug preset)",
+                "CMake: build (Debug preset)"
+            ],
+            "problemMatcher": []
+        },
+        {
+            "type": "shell",
+            "label": "JLink: Flash project (SWD)",
+            "command": "printf 'r\\nloadfile build/Debug/H743VGTx_lwip.elf\\nr\\ng\\nq\\n' | JLinkExe -NoGui 1 -ExitOnError 1 -device STM32H743VG -if SWD -speed 4000 -autoconnect 1",
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "Build + Flash (J-Link)",
+            "dependsOrder": "sequence",
+            "dependsOn": [
+                "CMake: clean rebuild (Debug preset)",
+                "JLink: Flash project (SWD)",
+            ]
         },
         {
             "type": "shell",

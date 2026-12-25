@@ -1,4 +1,12 @@
 {
+    "clangd.arguments": [
+        "--compile-commands-dir=build/Release",
+        "--query-driver=D:/PROGRA~1/ARMGNU~1/142BCE~1.3RE/bin/AR19DD~1.EXE",
+        "--background-index",
+        "--clang-tidy",
+        "--completion-style=detailed",
+        "--header-insertion=iwyu"
+    ],
     "files.associations": {
         "compare": "c",
         "ip.h": "c",
@@ -16,5 +24,6 @@
         "main.h": "c",
         "stdint.h": "c",
         "udp_conn.h": "c"
-    }
+    },
+    "ROS2.distro": "noetic"
 }

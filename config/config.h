@@ -1,7 +1,8 @@
 #ifndef _CONFIG_H_
 #define _CONFIG_H_
 #include "stdint.h"
-#define FLASH_VERSION (1)
+#include "network_profile.h"
+#define FLASH_VERSION (NETWORK_PROFILE_FLASH_VERSION)
 struct __attribute__((packed)) flash_config_t {
     uint8_t version;
     uint32_t local_ip;

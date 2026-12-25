@@ -15,9 +15,9 @@ void init_config(struct flash_config_t * flash_config){
     memset(flash_config, 0, sizeof(struct flash_config_t));
     // 设置默认配置
     flash_config->version = FLASH_VERSION;
-    flash_config->local_ip = create_ip_addr(192, 168, 1, 10).addr;
-    flash_config->local_netmask = create_ip_addr(255, 255, 255, 0).addr;
-    flash_config->local_gateway = create_ip_addr(192, 168, 1, 1).addr;
+    flash_config->local_ip = create_ip_addr(STM32_IP_A, STM32_IP_B, STM32_IP_C, STM32_IP_D).addr;
+    flash_config->local_netmask = create_ip_addr(STM32_NETMASK_A, STM32_NETMASK_B, STM32_NETMASK_C, STM32_NETMASK_D).addr;
+    flash_config->local_gateway = create_ip_addr(STM32_GATEWAY_A, STM32_GATEWAY_B, STM32_GATEWAY_C, STM32_GATEWAY_D).addr;
     flash_config->crc_16 = HAL_CRC_Calculate(&hcrc, (uint32_t*)flash_config, sizeof(struct flash_config_t) - 2);
 }
 

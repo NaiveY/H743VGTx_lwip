@@ -302,13 +302,11 @@ void updateClock(PtpClock *ptpClock)
 			adjFreq(-adj);
 		}
 
-		if (DEFAULT_PARENTS_STATS)
-		{
-			int a, scaledLogVariance;
-			ptpClock->parentDS.parentStats = TRUE;
-			ptpClock->parentDS.observedParentClockPhaseChangeRate = 1100 * ptpClock->observedDrift;
-
-			a = (ptpClock->offsetHistory[1] - 2 * ptpClock->offsetHistory[0] + ptpClock->currentDS.offsetFromMaster.nanoseconds);
+	if (DEFAULT_PARENTS_STATS)
+	{
+		int32_t a, scaledLogVariance;
+		ptpClock->parentDS.parentStats = TRUE;
+		ptpClock->parentDS.observedParentClockPhaseChangeRate = 1100 * ptpClock->observedDrift;			a = (ptpClock->offsetHistory[1] - 2 * ptpClock->offsetHistory[0] + ptpClock->currentDS.offsetFromMaster.nanoseconds);
 			ptpClock->offsetHistory[1] = ptpClock->offsetHistory[0];
 			ptpClock->offsetHistory[0] = ptpClock->currentDS.offsetFromMaster.nanoseconds;
 
